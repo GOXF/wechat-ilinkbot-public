@@ -1,0 +1,29 @@
+# 登录态与运行数据，永不入库
+data/
+*.session.json
+session.json
+contacts.json
+owner.json
+quote_cache.json
+seen_ids.json
+send_audit.jsonl
+send_ledger.json
+delivery_pending.json
+unknown_senders.json
+*.corrupt-*
+
+# 密钥与环境
+.env
+*.env
+*.key
+*.pem
+*secret*
+*token*
+credentials*
+
+# 本地状态与日志
+hooks/state/
+*.log
+__pycache__/
+.venv/
+venv/

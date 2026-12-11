@@ -1,0 +1,24 @@
+# wechat-ilinkbot 分发层配置示例
+# 复制为 config.yaml 后按需修改；真实密钥/session 不放这里，进密码库。
+
+dispatch_enabled: true        # 回滚开关：false 时全部走默认后端，不分发
+default_backend: muse         # 无昵称、无引用、粘性过期时的默认后端
+sticky_ttl_sec: 600           # 上一条粘性有效期（秒）
+quote_routing_enabled: true   # 引用路由（登记表 -> 前缀兜底）
+sticky_enabled: true
+fanout_enabled: true          # “你们都”并发分发
+prefix_each_bubble: true      # 每个气泡都带后端前缀
+outbound_retention_days: 30   # 出站登记保留天数
+outbound_retention_max: 10000 # 出站登记保留条数上限
+hark_enabled: false           # Hark 补账号并验收后才改 true；此前只回 stub
+grok_enabled: false           # Grok Bot webhook/routine 接通并验收后才改 true；此前只回 stub
+
+backends:
+  muse:
+    aliases: ["Muse"]         # 别名另行确认后再加
+  hark:
+    aliases: ["Hark"]
+  grok:
+    aliases: ["Grok"]
+
+fanout_aliases: ["你们都", "你们三个", "你们两个", "Muse和Hark", "Hark和Claude"]
