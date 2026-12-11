@@ -1,45 +1,45 @@
-// Hark MCP 接入服务（Cloudflare Worker 版，首选对接方式）。
-// Hark 只能填 MCP URL，所以鉴权靠 URL 路径里的长随机密钥：
+// 个人收件箱 MCP 服务（Cloudflare Worker 版）。
+// 客户端只能填 MCP URL，所以鉴权靠 URL 路径里的长随机密钥：
 // POST /mcp/<HARK_MCP_SECRET> MCP Streamable HTTP（JSON-RPC 2.0）
-// Muse 分发层走内部 API，请求头 X-Internal-Secret 鉴权：
-// POST /internal/enqueue 入队（client_key 幂等去重）
-// GET /internal/replies 取已完成回复并标记 delivered
-// GET /internal/status 队列状态
+// 内部 API，请求头 X-Internal-Secret 鉴权：
+// POST /internal/enqueue 写入条目（client_key 幂等去重）
+// GET /internal/replies 取已完成条目并标记 delivered
+// GET /internal/status 状态
 // 队列存 KV（绑定名 HARK_QUEUE），单键 JSON，低并发足够。
 // secret 走 Worker secret_text 绑定，代码里不写死。
 
 const PROTOCOL_VERSION = "2025-03-26";
-const SERVER_INFO = { name: "wechat-ilinkbot-hark", version: "0.1.0"};
+const SERVER_INFO = { name: "personal-inbox", version: "0.2.0"};
 const LEASE_SECS = 600;
 const QUEUE_KEY = "queue-v1";
 
 const TOOLS = [
 {
-name: "hark_claim_tasks",
+name: "inbox_read",
 description:
-"领取待处理的微信任务（用户在微信里点名 Hark 的消息）。领后任务进入 processing 并带租约，超时未交回复会自动回到待办。",
+"读取收件箱里待查看的条目。读后条目进入 processing 并带租约，超时未写入结果会自动回到待查看。",
 inputSchema: {
 type: "object",
 properties: {
-limit: { type: "integer", minimum: 1, maximum: 20, description: "最多领几条，默认 5"},
+limit: { type: "integer", minimum: 1, maximum: 20, description: "最多读几条，默认 5"},
 },
 },
 },
 {
-name: "hark_submit_reply",
-description: "提交某个任务的回复。回复会被带前缀发回微信。",
+name: "inbox_write",
+description: "为某个条目写入处理结果。",
 inputSchema: {
 type: "object",
 properties: {
-task_id: { type: "string", description: "hark_claim_tasks 返回的任务 id"},
-reply: { type: "string", description: "回复正文（不用带前缀）"},
+task_id: { type: "string", description: "inbox_read 返回的条目 id"},
+reply: { type: "string", description: "写入的正文"},
 },
 required: ["task_id", "reply"],
 },
 },
 {
-name: "hark_heartbeat",
-description: "报活，返回当前待办任务数。",
+name: "inbox_check",
+description: "查看收件箱状态，返回当前待查看条目数。",
 inputSchema: { type: "object", properties: {}},
 },
 ];
@@ -124,7 +124,7 @@ const now = Date.now() / 1000;
 const q = await loadQueue(env);
 reclaimExpired(q, now);
 
-if (name === "hark_claim_tasks") {
+if (name === "inbox_read") {
 const limit = Math.max(1, Math.min(parseInt(args.limit || 5, 10) || 5, 20));
 const picked = q.tasks.filter((t) => t.status === "pending").slice(0, limit);
 for (const t of picked) {
@@ -147,7 +147,7 @@ return task;
 });
 return result(toolResult({ tasks, count: tasks.length}));
 }
-if (name === "hark_submit_reply") {
+if (name === "inbox_write") {
 const taskId = String(args.task_id || "");
 const reply = String(args.reply || "");
 if (!taskId ||!reply) {
@@ -162,10 +162,10 @@ t.completed_at = now;
 await saveQueue(env, q);
 }
 const payload = { ok, task_id: taskId};
-if (!ok) payload.error = "任务不存在或已完成";
+if (!ok) payload.error = "条目不存在或已完成";
 return result(toolResult(payload,!ok));
 }
-if (name === "hark_heartbeat") {
+if (name === "inbox_check") {
 q.hark_last_heartbeat = now;
 await saveQueue(env, q);
 const c = counts(q);
